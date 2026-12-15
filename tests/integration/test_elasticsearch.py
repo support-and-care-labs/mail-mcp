@@ -21,6 +21,7 @@ from datetime import datetime
 import pytest
 
 from mail_mcp.storage.schema import get_index_name
+from tests.conftest import ELASTICSEARCH_VERSION
 
 
 @pytest.mark.asyncio
@@ -28,7 +29,8 @@ async def test_elasticsearch_connection(es_client):
     """Test that we can connect to Elasticsearch."""
     assert es_client._client is not None
     info = await es_client._client.info()
-    assert info["version"]["number"].startswith("8.11")
+    # Compared against the image the fixture starts, so the two cannot drift.
+    assert info["version"]["number"] == ELASTICSEARCH_VERSION
 
 
 @pytest.mark.asyncio

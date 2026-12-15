@@ -17,10 +17,49 @@
 """Pytest fixtures for mail-mcp tests."""
 
 import pytest
-from testcontainers.elasticsearch import ElasticSearchContainer
+from testcontainers.core.container import DockerContainer
+from testcontainers.core.wait_strategies import HttpWaitStrategy
 
 from mail_mcp.config import Settings
 from mail_mcp.storage.elasticsearch import ElasticsearchClient
+
+# Keep this in step with docker-compose.yml. The client in pyproject.toml is
+# 9.x and sends a compatibility header to match; an 8.x container answers that
+# with media_type_header_exception, so a stale pin here does not fail loudly -
+# it silently tests a version we no longer run.
+ELASTICSEARCH_IMAGE = "docker.elastic.co/elasticsearch/elasticsearch:9.5.4"
+ELASTICSEARCH_VERSION = ELASTICSEARCH_IMAGE.rsplit(":", 1)[1]
+
+
+class ElasticsearchTestContainer(DockerContainer):
+    """
+    A single-node Elasticsearch container with security switched off.
+
+    testcontainers ships its own `ElasticSearchContainer`, but that class keeps
+    a table of known major versions and raises `ValueError: Unknown
+    elasticsearch version given: 9` in its constructor, so it cannot start the
+    version we run. The environment it would set for 8.x is all we need, so we
+    set it here instead of waiting for the library to learn about 9.x.
+    """
+
+    def __init__(self, image: str = ELASTICSEARCH_IMAGE, port: int = 9200) -> None:
+        super().__init__(image)
+        self.port = port
+        self.with_exposed_ports(port)
+        self.with_env("transport.host", "127.0.0.1")
+        # Inside the container Elasticsearch has to listen on every interface,
+        # otherwise the mapped port is unreachable from the host.
+        self.with_env("http.host", "0.0.0.0")  # noqa: S104
+        self.with_env("discovery.type", "single-node")
+        # The readiness probe speaks plain HTTP, and TLS plus authentication
+        # would buy a test container nothing.
+        self.with_env("xpack.security.enabled", "false")
+        self.waiting_for(
+            HttpWaitStrategy(port).for_status_code(200).with_startup_timeout(180)
+        )
+
+    def get_url(self) -> str:
+        return f"http://{self.get_container_host_ip()}:{self.get_exposed_port(self.port)}"
 
 
 @pytest.fixture(scope="session")
@@ -31,7 +70,7 @@ def elasticsearch_container():
     Uses Testcontainers to spin up a real Elasticsearch instance.
     The container is shared across all tests in the session for performance.
     """
-    container = ElasticSearchContainer("elasticsearch:8.11.0")
+    container = ElasticsearchTestContainer()
     container.start()
 
     yield container
