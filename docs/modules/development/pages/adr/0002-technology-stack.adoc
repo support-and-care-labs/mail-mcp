@@ -22,6 +22,13 @@ ifndef::env-site[:toclevels: 3]
 
 Accepted (2025-01-16)
 
+[NOTE]
+====
+The Elasticsearch version named in this ADR has moved on.
+Server, Kibana and client are at 9.5.4 as of December 2026, upgraded via 8.19.21 because 8.11 cannot be upgraded to 9.x directly.
+The decision for Elasticsearch as the storage backend stands; `docker-compose.yml` and `pyproject.toml` are the source of truth for versions.
+====
+
 == Context
 
 Following xref:development:adr/0001-storage-and-access-strategy.adoc[ADR-0001], we have decided to implement mail-mcp using Elasticsearch as the primary storage backend.

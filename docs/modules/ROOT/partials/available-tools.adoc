@@ -17,13 +17,18 @@
 // Partial: Available Tools for Mail MCP
 // Include with: include::mail-mcp:ROOT:partial$available-tools.adoc[]
 
+list_available_lists::
+List the indexed mailing lists with their document counts.
+
 search_emails::
 Full-text search across email archives with date and metadata filters.
 Supports filtering by JIRA references and votes.
 Results are ranked by relevance; pass `sort_by="date"` for the most recent matches instead.
+The date window is either absolute (`from_date`/`to_date`, both inclusive, `YYYY-MM-DD` or `YYYY-MM`) or relative (`days_back`).
 
 search_by_contributor::
 Find all emails from a specific contributor by email address or name.
+Takes the same date window as `search_emails`.
 
 get_message::
 Retrieve a specific email by Message-ID.
@@ -34,3 +39,5 @@ Retrieve an entire email thread for context.
 
 find_references::
 Find emails mentioning specific JIRA issues (MNG-1234) or GitHub PRs.
+
+An argument that no tool declares is rejected with an error naming the accepted arguments, so a misremembered parameter name never silently widens a query.

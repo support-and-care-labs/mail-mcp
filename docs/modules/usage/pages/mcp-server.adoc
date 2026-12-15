@@ -59,7 +59,18 @@ include::ROOT:partial$mcp-config.adoc[]
 
 == Available Tools
 
-The MCP server provides four tools for querying mailing list archives:
+The MCP server provides six tools for querying mailing list archives.
+
+An argument that none of them declares is rejected with an error listing the
+accepted argument names.
+Nothing is silently ignored, so a misremembered parameter name cannot quietly
+widen a query.
+
+=== list_available_lists
+
+List the indexed mailing lists with their document counts.
+
+**Parameters:** none.
 
 === search_emails
 
@@ -69,11 +80,21 @@ Full-text search across email archives.
 
 * `query` (required): Search query (searches subject and body)
 * `list_name` (optional): Mailing list to search (default: dev@maven.apache.org)
-* `from_date` (optional): Start date filter (ISO format: YYYY-MM-DD)
-* `to_date` (optional): End date filter (ISO format: YYYY-MM-DD)
+* `from_address` (optional): Restrict to a sender address
+* `from_date` (optional): Start date filter, inclusive (`YYYY-MM-DD`, or `YYYY-MM` for a whole month)
+* `to_date` (optional): End date filter, inclusive (`YYYY-MM-DD`, or `YYYY-MM` for a whole month)
+* `days_back` (optional): Relative window instead of `from_date`/`to_date` -- the last N days
 * `has_jira` (optional): Filter for emails with JIRA references
 * `has_vote` (optional): Filter for emails with votes
 * `size` (optional): Maximum results (default: 10, max: 100)
+* `sort_by` (optional): `relevance` (default) or `date` for the newest matches first
+
+[NOTE]
+====
+Both date bounds are inclusive.
+A date-only lower bound is rounded down to the start of that day and a date-only upper bound up to its last millisecond, so `to_date="2026-10-31"` still matches mail sent at 22:25 on 31 October.
+`days_back` cannot be combined with `from_date` or `to_date`; that combination and a malformed date are both reported as errors.
+====
 
 **Example queries:**
 
@@ -81,6 +102,26 @@ Full-text search across email archives.
 "Search for emails about Maven 4.0 release"
 "Find discussions about dependency resolution from 2024"
 "Show votes about the build cache feature"
+----
+
+=== search_by_contributor
+
+Find all emails from a specific contributor, by email address or by name.
+
+**Parameters:**
+
+* `contributor` (required): Email address or name to search for
+* `list_name` (optional): Mailing list name (default: dev@maven.apache.org)
+* `from_date` (optional): Start date filter, inclusive (`YYYY-MM-DD` or `YYYY-MM`)
+* `to_date` (optional): End date filter, inclusive (`YYYY-MM-DD` or `YYYY-MM`)
+* `days_back` (optional): Relative window instead of `from_date`/`to_date` -- the last N days
+* `size` (optional): Maximum results (default: 20, max: 100)
+
+**Example queries:**
+
+----
+"What has Hervé Boutemy written on dev@ in the last 90 days?"
+"Show me everything from olamy@apache.org about the release process"
 ----
 
 === get_message

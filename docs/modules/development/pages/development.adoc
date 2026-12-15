@@ -34,14 +34,16 @@ mail-mcp/
 │       ├── storage/            # Elasticsearch client
 │       ├── parsers/            # mbox and email parsers
 │       └── extractors/         # Metadata extraction (future)
-├── tests/                      # Test files (future)
-├── docs/                       # Project documentation
-│   └── adr/                    # Architecture Decision Records
+├── tests/
+│   ├── unit/                   # Fast tests, no external dependencies
+│   └── integration/            # Need Elasticsearch (Testcontainers)
+├── docs/                       # Project documentation (Antora module tree)
+│   └── modules/development/pages/adr/   # Architecture Decision Records
 ├── data/
 │   └── dev/                    # Maven dev@ mailing list archives (gitignored)
 │       ├── 2002-11.mbox
 │       ├── 2002-12.mbox
-│       └── ...                 # 276+ monthly archives
+│       └── ...                 # 290 monthly archives
 └── tmp/                        # Temporary files (gitignored)
 ----
 
@@ -64,7 +66,7 @@ Poetry:: Dependency management and virtual environments
 httpx:: Async HTTP client for Apache API requests
 mbox format:: Standard Unix mailbox format for email archives
 Apache Lists API:: REST API at `https://lists.apache.org/api/mbox.lua`
-Elasticsearch 8.11+:: Storage backend for indexed email data
+Elasticsearch 9.x:: Storage backend for indexed email data (9.5.4 in `docker-compose.yml`)
 MCP SDK:: Model Context Protocol server framework
 structlog:: Structured logging
 
@@ -218,8 +220,20 @@ poetry run pytest --cov=mail_mcp --cov-report=html
 poetry run pytest tests/unit/test_email_parser.py -v
 ----
 
-NOTE: Integration tests use https://testcontainers.com/[Testcontainers] to automatically start Elasticsearch in Docker.
-You don't need to run Elasticsearch separately - just ensure Docker is running.
+[NOTE]
+====
+Integration tests use https://testcontainers.com/[Testcontainers] to automatically start Elasticsearch in Docker.
+You don't need to run Elasticsearch separately -- just ensure Docker is running.
+The image is pinned in `tests/conftest.py` as `ELASTICSEARCH_IMAGE` and must stay in step with `docker-compose.yml`.
+A 9.x client sends a compatibility header that an 8.x server rejects with `media_type_header_exception`, so a stale pin here does not fail loudly -- it tests a version that is no longer run.
+====
+
+[TIP]
+====
+If `make typecheck` reports `make: mypy: No such file or directory` while `poetry run python -m mypy` works, the `.venv` directory was copied or moved.
+Console scripts keep the absolute interpreter path in their shebang, and `poetry install` does not notice.
+Delete `.venv` and run `poetry install --extras dev` again.
+====
 
 === Working with Elasticsearch
 

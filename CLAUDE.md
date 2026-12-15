@@ -16,19 +16,19 @@ This is one MCP server within the **maven-mcps** umbrella project. See `../CLAUD
 
 ## Data Structure
 
-- `data/dev/` - Contains 278+ monthly mbox files from dev@maven.apache.org (July 2002-present, ~750MB)
+- `data/dev/` - Contains 290 monthly mbox files from dev@maven.apache.org (July 2002-present, ~764MB)
   - Format: `YYYY-MM.mbox` (e.g., `2024-10.mbox`)
   - Content: ASCII/SGML text in standard Unix mbox format
-- `data/users/` - Contains 284+ monthly mbox files from users@maven.apache.org (Nov 2002-present, ~800MB)
+- `data/users/` - Contains 296 monthly mbox files from users@maven.apache.org (Nov 2002-present, ~787MB)
   - Same format as dev/
 - **Combined storage**: ~1.5GB for mbox files, ~2GB recommended with contingency
 - `src/mail_mcp/` - Python source code
-- `docs/` - Project-specific documentation in AsciiDoc format
-- `docs/adr/` - Architecture Decision Records
-- `tests/` - Test files (future)
+- `docs/` - Project-specific documentation in AsciiDoc format (Antora module tree)
+- `docs/modules/development/pages/adr/` - Architecture Decision Records
+- `tests/unit/`, `tests/integration/` - pytest suites; the integration tests need the Compose stack running
 - `tmp/` - Temporary files during processing
 - `README.adoc` - Project overview and getting started guide
-- `../docs/adr/` - Project-wide Architecture Decision Records (at root level)
+- `../docs/modules/development/pages/adr/` - Project-wide Architecture Decision Records (umbrella repository)
 
 ## Common Commands
 
@@ -101,7 +101,7 @@ poetry run update-current-month --list dev@maven.apache.org --data-dir ./data
 
 The `docker-compose.yml` defines the following services:
 
-- **elasticsearch**: Elasticsearch 8.11 for storing and searching email data
+- **elasticsearch**: Elasticsearch 9.5.4 for storing and searching email data
 - **kibana**: Kibana for data visualization (optional, profile: `analysis`)
 - **mail-mcp**: The MCP server (HTTP transport on port 58080)
 - **scheduler**: Runs every 20 minutes to fetch and re-index the current month's mbox for all configured lists (dev@ and users@). Its health check reports whether the index is actually current, so a stuck updater shows up as `unhealthy` in `docker ps`
@@ -139,7 +139,7 @@ docker compose exec scheduler update-current-month
 ### Technology Stack
 - **Python 3.11+**: Implementation language
 - **httpx**: Async HTTP client for Apache API requests
-- **Elasticsearch 8.11+**: Storage backend for email search (see ADR-0001)
+- **Elasticsearch 9.x**: Storage backend for email search (server and Kibana 9.5.4, client `elasticsearch>=9.0.0,<10`; see ADR-0001)
 - **FastMCP**: MCP server framework with Streamable HTTP transport
 - **mbox format**: Standard Unix mailbox format
 - **Apache Lists API**: REST API for accessing mail archives
@@ -150,14 +150,21 @@ docker compose exec scheduler update-current-month
 - **All documentation must be in AsciiDoc format** (`.adoc` files)
 - **AsciiDoc formatting conventions (lists, line breaks, etc.) are defined in `~/.claude/CLAUDE.md`** (global configuration)
 - See `../CLAUDE.md` for full documentation standards and project structure
-- See `../docs/adr/0001-documentation-standards.adoc` for project-wide ADRs
+- See `../docs/modules/development/pages/adr/0001-documentation-standards.adoc` for project-wide ADRs
 - Project overview: `README.adoc`
-- Project-specific detailed documentation: `docs/`
-- Project-specific architecture decisions: `docs/adr/`
+- Project-specific detailed documentation: `docs/` (an Antora module tree; the
+  umbrella `antora-local-playbook.yml` pulls it in, so pages live under
+  `docs/modules/<module>/pages/`)
+- Project-specific architecture decisions: `docs/modules/development/pages/adr/`
+- Build the site from the umbrella directory with `make build-local`
 
 ### Architecture Decisions
-- `docs/adr/0001-storage-and-access-strategy.adoc` - Storage backend selection (Elasticsearch chosen)
-- `docs/adr/0002-technology-stack.adoc` - Technology stack (Python 3.11+, libraries, project structure)
+All under `docs/modules/development/pages/adr/`:
+- `0001-storage-and-access-strategy.adoc` - Storage backend selection (Elasticsearch chosen)
+- `0002-technology-stack.adoc` - Technology stack (Python 3.11+, libraries, project structure)
+- `0003-archive-url-resolution.adoc` - How archive URLs are resolved for search hits
+- `0004-lenient-mypy-configuration.adoc` - Why mypy runs lenient for the MVP
+- `0005-smart-update-strategy.adoc` - Incremental re-indexing of the current month
 
 ### Data Management
 - **Data files are NOT tracked in Git** - the `data/` directory is excluded from version control
@@ -172,15 +179,79 @@ docker compose exec scheduler update-current-month
   - Manual: `poetry shell` (or use `poetry run <command>`)
   - Automatic: `direnv` (optional) - see README.adoc for `.envrc` example
 - **No system pollution**: All Python packages installed in isolated virtual environment
+- **Dev tools**: `poetry install --extras dev` (the `dev` extra carries pytest,
+  mypy, ruff and testcontainers)
+- **A `.venv` never survives being copied or moved.** Its console scripts carry
+  the absolute interpreter path in their shebang, so after a move `make
+  typecheck` fails with `make: mypy: No such file or directory` while
+  `python -m mypy` still works, and `poetry install` reports nothing wrong.
+  Delete the directory and run `poetry install --extras dev` again
+- `poetry.lock` is gitignored and governs local development only: both CI and
+  the Dockerfile install from `pyproject.toml` with pip. Still run `poetry lock`
+  after every dependency change - a stale lock pinned the 8.x Elasticsearch
+  client against the 9.5.4 server for a while without anything failing
+
+### Testing
+- `make ci` runs the same three steps as GitHub Actions: `ruff check`,
+  `mypy src/`, and the unit tests
+- `make test` runs the unit tests only (no Docker, under a second)
+- `make test-all` adds `tests/integration/`, which starts a real Elasticsearch
+  through testcontainers and takes about 40 seconds
+- The integration container's image is pinned in `tests/conftest.py` as
+  `ELASTICSEARCH_IMAGE`. **Keep it in step with `docker-compose.yml`**: the 9.x
+  client sends a compatibility header that an 8.x server rejects with
+  `media_type_header_exception`, and `test_elasticsearch_connection` compares
+  the reported version against that constant so the two cannot drift apart
+- `tests/conftest.py` defines its own `ElasticsearchTestContainer`.
+  testcontainers' `ElasticSearchContainer` keeps a table of known major
+  versions and raises `ValueError: Unknown elasticsearch version given: 9` in
+  its constructor, so it cannot start the version we run
 
 ### MCP Tools Available
 The MCP server exposes the following tools:
 - `list_available_lists`: List all indexed mailing lists with document counts
 - `search_emails`: Full-text search across email archives
+  - `query` (required), `list_name`, `from_address`, `from_date`, `to_date`,
+    `days_back`, `has_jira`, `has_vote`, `size`, `sort_by`
+  - `sort_by` is `relevance` (default) or `date` (newest first)
 - `search_by_contributor`: Find all emails from a specific contributor
+  - `contributor` (required), `list_name`, `from_date`, `to_date`, `days_back`, `size`
 - `get_message`: Retrieve a specific message by ID
 - `get_thread`: Retrieve an entire email thread
 - `find_references`: Find emails referencing JIRA issues or GitHub PRs
+
+#### Date Filtering
+- `from_date` / `to_date` take `YYYY-MM-DD`, or `YYYY-MM` for a whole month
+- Both bounds are inclusive: Elasticsearch rounds a date-only `gte` down to the
+  start of the day and a date-only `lte` up to its last millisecond, so
+  `to_date="2026-10-31"` includes mail sent at 22:25 on that day
+- `days_back` is the relative alternative - a window from now back N days
+- Combining `days_back` with `from_date`/`to_date` is an error, as is a
+  malformed date; both are reported instead of silently ignored
+
+#### Strict Argument Validation
+`create_server()` builds a `StrictArgumentsFastMCP` instead of a plain
+`FastMCP`. The MCP SDK registers tool handlers with `validate_input=False` and
+derives the argument model from the function signature with Pydantic's default
+`extra="ignore"`, so an argument no tool declares used to be dropped without a
+word - a caller that misremembered a parameter name got a confident answer to a
+question it never asked. The subclass checks argument names in `call_tool`
+against the published `inputSchema` from `list_tools()` and raises a `ToolError`
+naming the accepted arguments.
+
+#### Header Decoding and Document IDs
+- RFC 2047 encoded words in `Subject` and in the display name of `From` are
+  decoded at parse time (`EmailParser.decode_mime_header`). Without that the
+  words inside an encoded word are not indexed as words, so even the ASCII parts
+  of such a subject (`VOTE`, `GSoC`, `DISCUSS`) were unfindable
+- Headers without encoded words pass through byte-exact; an unknown charset
+  falls back to UTF-8 with replacement, and a malformed encoded word is kept as
+  it is
+- Mail without a `Message-ID` header gets a placeholder id derived from a
+  **sha256 digest**, never `hash()`: Python randomizes string hashing per
+  process, and because the id doubles as the Elasticsearch document id, each
+  indexing run used to insert another copy instead of updating its own earlier
+  document
 
 ## Context for Future Claude Instances
 

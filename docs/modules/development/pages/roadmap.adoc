@@ -80,12 +80,15 @@ The project currently provides data retrieval infrastructure and is building tow
 
 === MCP Server Implementation ✅
 
-✅ FastMCP-based server with stdio transport
-✅ Four MCP tools implemented:
-  * `search_emails` - Full-text search with filters
+✅ FastMCP-based server with Streamable HTTP transport
+✅ Six MCP tools implemented:
+  * `list_available_lists` - List indexed lists with document counts
+  * `search_emails` - Full-text search with filters, absolute or relative date window, relevance or date sort
+  * `search_by_contributor` - Find emails from one contributor
   * `get_message` - Retrieve message by ID
   * `get_thread` - Reconstruct email threads
   * `find_references` - Find JIRA/GitHub references
+✅ Arguments no tool declares are rejected instead of silently dropped
 ✅ Claude Desktop integration ready
 ✅ Comprehensive documentation
 
@@ -103,7 +106,6 @@ Improved thread reconstruction::
 
 Enhanced search capabilities::
 * `get_decisions` - Dedicated tool for finding decision-related discussions
-* `search_by_contributor` - Find emails by specific contributors
 * `get_statistics` - Get mailing list statistics and trends
 
 Resource definitions::

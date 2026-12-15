@@ -97,7 +97,9 @@ This will:
 1. **Open your browser** to the URL shown (typically http://localhost:5173)
 
 2. **Explore available tools** - You should see:
+   - `list_available_lists`
    - `search_emails`
+   - `search_by_contributor`
    - `get_message`
    - `get_thread`
    - `find_references`

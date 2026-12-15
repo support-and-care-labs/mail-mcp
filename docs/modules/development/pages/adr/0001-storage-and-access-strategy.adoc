@@ -26,6 +26,13 @@ Accepted
 
 **Key Decision**: Elasticsearch selected as primary storage backend for initial implementation.
 
+[NOTE]
+====
+The Elasticsearch version named in this ADR has moved on.
+Server, Kibana and client are at 9.5.4 as of December 2026, upgraded via 8.19.21 because 8.11 cannot be upgraded to 9.x directly.
+The decision for Elasticsearch as the storage backend stands; `docker-compose.yml` and `pyproject.toml` are the source of truth for versions.
+====
+
 == Context
 
 The mail-mcp project needs to make Apache Maven mailing list archives accessible to LLMs via MCP (Model Context Protocol). The data consists of 20+ years of email discussions (~560 monthly mbox files, ~1.5GB) from Apache Maven mailing lists (dev@ and users@).
